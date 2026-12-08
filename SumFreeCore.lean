@@ -1,3 +1,24 @@
+/-!
+# SumFreeCore - a pure-kernel Lean 4 formalization of bounded sum-free sets
+
+Zero Mathlib, zero custom axioms, no `sorry`, no `native_decide`.
+Toolchain `leanprover/lean4:v4.36.0`.
+
+Verified content (11 theorems): the `propToBool` / `countBelow` finite counting
+engine over arbitrary `Nat -> Prop` (no `Decidable` instance required), interval
+anti-monotonicity for `BoundedSumFree`, doubling exclusion, explicit sum exclusion,
+and the odd predicate as a genuine sum-free witness attaining `(n + 1) / 2` elements.
+
+NOT verified, and deliberately excluded from this module: the converse direction,
+i.e. that **no** `BoundedSumFree` predicate on `[1, n]` exceeds `(n + 1) / 2`
+(equivalently, maximality of `ceil(n/2)`). Five blind patch attempts did not close
+it; the attempts are preserved in `docs/rejected-*.lean`. Do not cite this artifact
+as formalizing the maximality of `ceil(n/2)`.
+
+Naming note: `BoundedSumFree` is used instead of `IsSumFree` because
+`IsSumFree` is already taken in google-deepmind/formal-conjectures.
+-/
+
 namespace SumFreeCore
 
 noncomputable def propToBool (P : Prop) : Bool :=
@@ -139,143 +160,6 @@ theorem countBelow_succ_le (Q : Nat → Prop) (k : Nat) :
   change countBelow Q k + (if propToBool (Q k) then 1 else 0) ≤ countBelow Q k + 1
   cases propToBool (Q k) <;> simp <;> omega
 
-/-- **Theorem 5 (Interval Upper Bound `(n + 1) / 2` for Bounded Sum-Free Predicates):**
-For any `BoundedSumFree P n` and any `m ≤ n`, the count of elements in `1..m`
-satisfying `P` is at most `(m + 1) / 2`. -/
-theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
-    (hsf : BoundedSumFree P n) :
-    ∀ m : Nat, m ≤ n →
-      countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1) ≤ (m + 1) / 2
-  | 0, _ => by
-    change countBelow (fun k => 1 ≤ k ∧ k ≤ 0 ∧ P k) 0 +
-           (if propToBool (1 ≤ 0 ∧ 0 ≤ 0 ∧ P 0) then 1 else 0) ≤ (0 + 1) / 2
-    have hf : propToBool (1 ≤ 0 ∧ 0 ≤ 0 ∧ P 0) = false := by
-      apply (propToBool_false_iff _).2
-      omega
-    rw [hf]
-    simp [countBelow]
-  | m + 1, hmn => by
-    have ih := sumFree_count_le_half_ceil hsf m (by omega)
-    change countBelow (fun k => 1 ≤ k ∧ k ≤ m + 1 ∧ P k) (m + 1) +
-           (if propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) then 1 else 0) ≤
-           (m + 1 + 1) / 2
-    have hcong : countBelow (fun k => 1 ≤ k ∧ k ≤ m + 1 ∧ P k) (m + 1) =
-        countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1) := by
-      apply countBelow_congr
-      intro k hk
-      constructor
-      · intro ⟨hk1, _, hPk⟩
-        exact ⟨hk1, by omega, hPk⟩
-      · intro ⟨hk1, hkm, hPk⟩
-        exact ⟨hk1, by omega, hPk⟩
-    rw [hcong]
-    by_cases hodd : (m + 1) % 2 = 1
-    · have hstep := countBelow_succ_le (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) m
-      cases propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) <;> simp <;> omega
-    · by_cases hPm1 : P (m + 1)
-      · have heven : (m + 1) % 2 = 0 := by omega
-        let y := (m + 1) / 2
-        have hy_mul : 2 * y = m + 1 := by omega
-        have hy1 : 1 ≤ y := by omega
-        have hy2n : 2 * y ≤ n := by omega
-        have hnotPy : ¬ P y := by
-          intro hPy
-          exact sumFree_doubling_conflict hsf hy1 hy2n ⟨hPy, by rw [hy_mul]; exact hPm1⟩
-        have hlt_m1 : y < m + 1 := by omega
-        have htight : countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1) ≤ (m + 1) / 2 := by
-          have hsplit : ∀ t : Nat, t ≤ m + 1 →
-              countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) t ≤
-                countBelow (fun k => 1 ≤ k ∧ k % 2 = 1) t +
-                (if y < t then 0 else 1) := by
-            intro t ht
-            induction t with
-            | zero => simp [countBelow]
-            | succ t iht =>
-              have hiht := iht (by omega)
-              change countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) t +
-                     (if propToBool (1 ≤ t ∧ t ≤ m ∧ P t) then 1 else 0) ≤
-                     (countBelow (fun k => 1 ≤ k ∧ k % 2 = 1) t +
-                      (if propToBool (1 ≤ t ∧ t % 2 = 1) then 1 else 0)) +
-                     (if y < t + 1 then 0 else 1)
-              by_cases hodd_t : t % 2 = 1
-              · have ht_odd : propToBool (1 ≤ t ∧ t % 2 = 1) = true := by
-                  by_cases ht1 : 1 ≤ t
-                  · exact (propToBool_true_iff _).2 ⟨ht1, hodd_t⟩
-                  · exfalso; omega
-                rw [ht_odd]
-                simp only [ite_true]
-                by_cases hy_eq : y = t
-                · have hnotPt : ¬ P t := by subst hy_eq; exact hnotPy
-                  have hPfalse : propToBool (1 ≤ t ∧ t ≤ m ∧ P t) = false := by
-                    apply (propToBool_false_iff _).2
-                    intro ⟨_, _, hp⟩; exact hnotPt hp
-                  rw [hPfalse]
-                  simp
-                  by_cases hylt : y < t
-                  · have hylt1 : y < t + 1 := by omega
-                    simp only [hylt, ite_true] at hiht
-                    simp only [hylt1, ite_true]
-                    omega
-                  · have hy_not_lt : ¬ (y < t) := hylt
-                    have hylt1 : y < t + 1 := by omega
-                    simp only [hy_not_lt, ite_false] at hiht
-                    simp only [hylt1, ite_true]
-                    omega
-                · by_cases hylt : y < t
-                  · have hylt1 : y < t + 1 := by omega
-                    simp only [hylt, ite_true] at hiht
-                    simp only [hylt1, ite_true]
-                    cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
-                  · have hy_not_lt : ¬ (y < t) := hylt
-                    have hy_not_lt1 : ¬ (y < t + 1) := by omega
-                    simp only [hy_not_lt, ite_false] at hiht
-                    simp only [hy_not_lt1, ite_false]
-                    cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
-              · have ht_even : propToBool (1 ≤ t ∧ t % 2 = 1) = false := by
-                  apply (propToBool_false_iff _).2
-                  intro ⟨_, ho⟩; exact hodd_t ho
-                rw [ht_even]
-                by_cases hy_eq : y = t
-                · have hnotPt : ¬ P t := by subst hy_eq; exact hnotPy
-                  have hPfalse : propToBool (1 ≤ t ∧ t ≤ m ∧ P t) = false := by
-                    apply (propToBool_false_iff _).2
-                    intro ⟨_, _, hp⟩; exact hnotPt hp
-                  rw [hPfalse]
-                  simp
-                  have hy_not_lt : ¬ (y < t) := by omega
-                  have hylt1 : y < t + 1 := by omega
-                  simp only [hy_not_lt, ite_false] at hiht
-                  simp only [hylt1, ite_true]
-                  omega
-                · by_cases hylt : y < t
-                  · have hylt1 : y < t + 1 := by omega
-                    simp only [hylt, ite_true] at hiht
-                    simp only [hylt1, ite_true]
-                    simp
-                    cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
-                  · have hy_not_lt : ¬ (y < t) := hylt
-                    have hy_not_lt1 : ¬ (y < t + 1) := by omega
-                    simp only [hy_not_lt, ite_false] at hiht
-                    simp only [hy_not_lt1, ite_false]
-                    simp
-                    cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
-          have hs := hsplit (m + 1) (Nat.le_refl _)
-          have hodd_eq := countBelow_odd_eq m
-          simp only [hlt_m1, ite_true, Nat.add_zero] at hs
-          simp only [Nat.add_zero] at hs
-          omega
-        have ht1 : propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) = true :=
-          (propToBool_true_iff _).2 ⟨by omega, Nat.le_refl _, hPm1⟩
-        rw [ht1]
-        simp only [ite_true]
-        omega
-      · have hf1 : propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) = false := by
-          apply (propToBool_false_iff _).2
-          intro ⟨_, _, hp⟩; exact hPm1 hp
-        rw [hf1]
-        simp
-        omega
-
 end SumFreeCore
 
 #print axioms SumFreeCore.propToBool_true_iff
@@ -289,4 +173,3 @@ end SumFreeCore
 #print axioms SumFreeCore.sumFree_odd_witness_valid
 #print axioms SumFreeCore.countBelow_odd_eq
 #print axioms SumFreeCore.countBelow_succ_le
-#print axioms SumFreeCore.sumFree_count_le_half_ceil

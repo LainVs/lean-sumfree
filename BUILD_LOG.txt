@@ -1,0 +1,27 @@
+SumFreeCore - independent build / audit record
+Built 2026-12-08 after shipping the verified subset only.
+
+Toolchain : leanprover/lean4:v4.36.0
+Command   : lake build   (cwd lean_project/sumfree_pkg, HTTP(S)_PROXY cleared)
+Exit code : 0
+Build completed successfully (4 jobs).
+Errors    : 0
+Mathlib   : 0 dependencies (lake-manifest packages = []; no 'require' in lakefile.toml)
+BOM       : none in any .lean (a BOM breaks elaboration, see docs/LEAN-pitfalls.md #1)
+
+Live kernel probe (lake env lean, not the build cache): 11/11 theorems audited
+  sumFree_sum_not_holds                        []   <-- zero axioms
+  boundedSumFree_anti                          [propext, Quot.sound]
+  sumFree_doubling_conflict                    [propext, Quot.sound]
+  sumFree_odd_witness_valid                    [propext, Quot.sound]
+  propToBool_true_iff / propToBool_false_iff   [propext, Classical.choice, Quot.sound]
+  countBelow_mono / _le_self / _congr          [propext, Classical.choice, Quot.sound]
+  countBelow_odd_eq / countBelow_succ_le       [propext, Classical.choice, Quot.sound]
+sorryAx / native_decide occurrences: 0
+Static scan of 14 declarations: 0 sorry, 0 axiom, 0 admit, 0 native_decide, 0 Mathlib.
+
+Scope note (intentional, not an omission):
+  sumFree_count_le_half_ceil (the <= (m+1)/2 upper bound, i.e. maximality of ceil(n/2))
+  is NOT part of this artifact. It never compiled cleanly across 5 patch rounds
+  (errors 5/5/12/5/13). The author elected to stop; the attempts are archived in
+  docs/rejected-*.lean. This package ships only code that the kernel accepted.

@@ -130,7 +130,7 @@ theorem countBelow_odd_eq (n : Nat) :
         intro ⟨_, h1⟩
         exact hodd h1
       rw [hf]
-      simp only [ite_false, Nat.add_zero]
+      simp
       omega
 
 /-- Helper lemma: for any predicate `Q` on `Nat`, `countBelow Q (k + 1) ≤ countBelow Q k + 1`. -/
@@ -173,9 +173,7 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
     · have hstep := countBelow_succ_le (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) m
       cases propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) <;> simp <;> omega
     · by_cases hPm1 : P (m + 1)
-      · -- Even m + 1 = 2 * y with 1 ≤ y and 2 * y ≤ n; then ¬ P y by doubling conflict,
-        -- so y does not contribute to countBelow (fun x => 1 ≤ x ∧ x ≤ m ∧ P x) (m + 1).
-        have heven : (m + 1) % 2 = 0 := by omega
+      · have heven : (m + 1) % 2 = 0 := by omega
         let y := (m + 1) / 2
         have hy_mul : 2 * y = m + 1 := by omega
         have hy1 : 1 ≤ y := by omega
@@ -184,16 +182,6 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
           intro hPy
           exact sumFree_doubling_conflict hsf hy1 hy2n ⟨hPy, by rw [hy_mul]; exact hPm1⟩
         have hlt_m1 : y < m + 1 := by omega
-        have hskip_y : countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1) ≤ m := by
-          have hle_m1 := countBelow_le_self (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1)
-          -- At index y < m + 1, (1 ≤ y ∧ y ≤ m ∧ P y) is false because ¬ P y.
-          -- Better yet: use sumFree_count_le_half_ceil? No, we only need ≤ m here because
-          -- for even m + 1, (m + 2) / 2 = (m + 1) / 2, and m is larger than (m+1)/2.
-          -- To get the tight bound (m + 2) / 2, observe that y is neither in {odd ≤ m} nor has P y.
-          omega
-        -- Tight bound for even m + 1: every k < m + 1 with (1 ≤ k ∧ k ≤ m ∧ P k)
-        -- satisfies k ≠ y (since ¬ P y), and also if k is even then k ≠ m + 1.
-        -- Even simpler: count elements in 0..m by splitting on `x % 2 = 1 ∨ x = y`:
         have htight : countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) (m + 1) ≤ (m + 1) / 2 := by
           have hsplit : ∀ t : Nat, t ≤ m + 1 →
               countBelow (fun k => 1 ≤ k ∧ k ≤ m ∧ P k) t ≤
@@ -222,7 +210,7 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
                     apply (propToBool_false_iff _).2
                     intro ⟨_, _, hp⟩; exact hnotPt hp
                   rw [hPfalse]
-                  simp only [ite_false, Nat.add_zero]
+                  simp
                   by_cases hylt : y < t
                   · have hylt1 : y < t + 1 := by omega
                     simp only [hylt, ite_true] at hiht
@@ -239,22 +227,21 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
                     simp only [hylt1, ite_true]
                     cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
                   · have hy_not_lt : ¬ (y < t) := hylt
-                    have hylt1 : ¬ (y < t + 1) := by omega
+                    have hy_not_lt1 : ¬ (y < t + 1) := by omega
                     simp only [hy_not_lt, ite_false] at hiht
-                    simp only [hylt1, ite_false]
+                    simp only [hy_not_lt1, ite_false]
                     cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
               · have ht_even : propToBool (1 ≤ t ∧ t % 2 = 1) = false := by
                   apply (propToBool_false_iff _).2
                   intro ⟨_, ho⟩; exact hodd_t ho
                 rw [ht_even]
-                simp only [ite_false, Nat.add_zero]
                 by_cases hy_eq : y = t
                 · have hnotPt : ¬ P t := by subst hy_eq; exact hnotPy
                   have hPfalse : propToBool (1 ≤ t ∧ t ≤ m ∧ P t) = false := by
                     apply (propToBool_false_iff _).2
                     intro ⟨_, _, hp⟩; exact hnotPt hp
                   rw [hPfalse]
-                  simp only [ite_false, Nat.add_zero]
+                  simp
                   have hy_not_lt : ¬ (y < t) := by omega
                   have hylt1 : y < t + 1 := by omega
                   simp only [hy_not_lt, ite_false] at hiht
@@ -264,15 +251,18 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
                   · have hylt1 : y < t + 1 := by omega
                     simp only [hylt, ite_true] at hiht
                     simp only [hylt1, ite_true]
+                    simp
                     cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
                   · have hy_not_lt : ¬ (y < t) := hylt
-                    have hylt1 : ¬ (y < t + 1) := by omega
+                    have hy_not_lt1 : ¬ (y < t + 1) := by omega
                     simp only [hy_not_lt, ite_false] at hiht
-                    simp only [hylt1, ite_false]
+                    simp only [hy_not_lt1, ite_false]
+                    simp
                     cases propToBool (1 ≤ t ∧ t ≤ m ∧ P t) <;> simp <;> omega
           have hs := hsplit (m + 1) (Nat.le_refl _)
           have hodd_eq := countBelow_odd_eq m
           simp only [hlt_m1, ite_true, Nat.add_zero] at hs
+          simp only [Nat.add_zero] at hs
           omega
         have ht1 : propToBool (1 ≤ m + 1 ∧ m + 1 ≤ m + 1 ∧ P (m + 1)) = true :=
           (propToBool_true_iff _).2 ⟨by omega, Nat.le_refl _, hPm1⟩
@@ -283,16 +273,20 @@ theorem sumFree_count_le_half_ceil {P : Nat → Prop} {n : Nat}
           apply (propToBool_false_iff _).2
           intro ⟨_, _, hp⟩; exact hPm1 hp
         rw [hf1]
-        simp only [ite_false, Nat.add_zero]
+        simp
         omega
 
 end SumFreeCore
 
+#print axioms SumFreeCore.propToBool_true_iff
+#print axioms SumFreeCore.propToBool_false_iff
 #print axioms SumFreeCore.countBelow_mono
+#print axioms SumFreeCore.countBelow_le_self
 #print axioms SumFreeCore.countBelow_congr
 #print axioms SumFreeCore.boundedSumFree_anti
 #print axioms SumFreeCore.sumFree_doubling_conflict
 #print axioms SumFreeCore.sumFree_sum_not_holds
 #print axioms SumFreeCore.sumFree_odd_witness_valid
 #print axioms SumFreeCore.countBelow_odd_eq
+#print axioms SumFreeCore.countBelow_succ_le
 #print axioms SumFreeCore.sumFree_count_le_half_ceil

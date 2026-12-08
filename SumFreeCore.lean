@@ -65,6 +65,11 @@ theorem countBelow_congr {n : Nat} {P Q : Nat → Prop}
 def BoundedSumFree (P : Nat → Prop) (n : Nat) : Prop :=
   ∀ a b : Nat, 1 ≤ a → 1 ≤ b → a + b ≤ n → P a → P b → ¬ P (a + b)
 
+theorem boundedSumFree_anti {P : Nat → Prop} {n₁ n₂ : Nat}
+    (hsf : BoundedSumFree P n₂) (hle : n₁ ≤ n₂) :
+    BoundedSumFree P n₁ :=
+  fun a b ha1 hb1 hab hPa hPb => hsf a b ha1 hb1 (by omega) hPa hPb
+
 /-- **Theorem 1 (Doubling Conflict in Sum-Free Sets):**
 In any `BoundedSumFree P n`, no `x ≥ 1` with `2 * x ≤ n` can satisfy both
 `P x` and `P (2 * x)`. -/
@@ -87,9 +92,50 @@ theorem sumFree_sum_not_holds {P : Nat → Prop} {n a b : Nat}
     ¬ P (a + b) :=
   hsf a b ha1 hb1 hab hPa hPb
 
+/-- **Theorem 3 (Odd Predicate Is Sum-Free on Every Range `1..n`):**
+Odd positive integers never sum to an odd positive integer. -/
+theorem sumFree_odd_witness_valid (n : Nat) :
+    BoundedSumFree (fun k => k % 2 = 1) n := by
+  intro a b _ _ _ ha hb
+  intro hab_odd
+  omega
+
+/-- **Theorem 4 (Odd-Predicate Count on `1..n` Equals `(n + 1) / 2`):**
+Counting `k` in `1..n` with `k % 2 = 1` yields `(n + 1) / 2`. -/
+theorem countBelow_odd_eq (n : Nat) :
+    countBelow (fun k => 1 ≤ k ∧ k % 2 = 1) (n + 1) = (n + 1) / 2 := by
+  induction n with
+  | zero =>
+    simp only [countBelow]
+    have hf : propToBool (1 ≤ 0 ∧ 0 % 2 = 1) = false := by
+      apply (propToBool_false_iff _).2
+      omega
+    rw [hf]
+    simp
+  | succ n ih =>
+    simp only [countBelow]
+    rw [ih]
+    by_cases hodd : (n + 1) % 2 = 1
+    · have ht : propToBool (1 ≤ n + 1 ∧ (n + 1) % 2 = 1) = true := by
+        apply (propToBool_true_iff _).2
+        exact ⟨by omega, hodd⟩
+      rw [ht]
+      simp only [ite_true]
+      omega
+    · have hf : propToBool (1 ≤ n + 1 ∧ (n + 1) % 2 = 1) = false := by
+        apply (propToBool_false_iff _).2
+        intro ⟨_, h1⟩
+        exact hodd h1
+      rw [hf]
+      simp only [ite_false, Nat.add_zero]
+      omega
+
 end SumFreeCore
 
 #print axioms SumFreeCore.countBelow_mono
 #print axioms SumFreeCore.countBelow_congr
+#print axioms SumFreeCore.boundedSumFree_anti
 #print axioms SumFreeCore.sumFree_doubling_conflict
 #print axioms SumFreeCore.sumFree_sum_not_holds
+#print axioms SumFreeCore.sumFree_odd_witness_valid
+#print axioms SumFreeCore.countBelow_odd_eq

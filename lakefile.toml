@@ -1,0 +1,7 @@
+name = "sumfree_pkg"
+version = "0.1.0"
+defaultTargets = ["SumFreeCore"]
+
+[[lean_lib]]
+name = "SumFreeCore"
+globs = ["SumFreeCore"]
